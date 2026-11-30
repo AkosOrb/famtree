@@ -319,6 +319,7 @@ export function App() {
         user={user}
         onAccount={serverAvailable ? () => setAccountOpen(true) : undefined}
         onPrivacy={() => setPrivacyOpen(true)}
+        shown={view.tree === tree ? null : view.tree}
       />
       <main className="main">
         {is3d ? (

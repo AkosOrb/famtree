@@ -1,5 +1,5 @@
 import { childrenOf, parentsOf, partnersOf, siblingsOf, type TreeIndex } from './graph';
-import type { FamilyTree, Id, Union } from './types';
+import type { FamilyTree, Id, Story, Union } from './types';
 
 export interface FocusView {
   tree: FamilyTree;
@@ -196,4 +196,20 @@ function familySides(tree: FamilyTree, index: TreeIndex, include: Set<Id>, names
     permute(best, []);
   }
   return new Map([...family].map(([id, f]) => [id, best[f]]));
+}
+
+/**
+ * A narrowed view as a tree of its own, to save on its own: only the people it
+ * shows and their unions, and only the stories about them (with the others
+ * left out of each story's members).
+ */
+export function narrowedTree(view: FamilyTree): FamilyTree {
+  const { stories, ...rest } = view;
+  if (!stories) return rest;
+  const kept: Record<Id, Story> = {};
+  for (const story of Object.values(stories)) {
+    const members = story.members.filter((m) => view.persons[m]);
+    if (members.length) kept[story.id] = members.length === story.members.length ? story : { ...story, members };
+  }
+  return { ...rest, stories: kept };
 }

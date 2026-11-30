@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { buildIndex } from './graph';
 import { generateTree, inLawTree, sampleTree } from './sample';
 import { computeLayout } from '../layout/layout';
-import { familyNames, familySubtree, focusSubtree, lineageSubtree } from './subtree';
+import { familyNames, familySubtree, narrowedTree, focusSubtree, lineageSubtree } from './subtree';
 import { fullName } from './types';
 
 describe('focusSubtree', () => {
@@ -191,5 +191,29 @@ describe('families side by side', () => {
         if (sa !== sb) expect(Math.sign(x(b) - x(a))).toBe(Math.sign(sb - sa));
       }
     }
+  });
+});
+
+describe('narrowedTree', () => {
+  it('keeps only the people shown, their unions and the stories about them', () => {
+    const t = inLawTree();
+    const index = buildIndex(t);
+    const ids = Object.keys(t.persons);
+    const byName = (n: string) => ids.find((id) => fullName(t.persons[id]) === n)!;
+    const [shown, hidden] = [byName('Nagy Péter'), byName('Kovács Ferenc')];
+    const story = (id: string, members: string[]) => ({ id, title: id, text: '', members });
+    const tree = {
+      ...t,
+      stories: { a: story('a', [shown, hidden]), b: story('b', [hidden]), c: story('c', [shown]) },
+    };
+    const view = familySubtree(tree, index, ['Nagy']);
+    const saved = narrowedTree(view.tree);
+    expect(Object.keys(saved.persons).sort()).toEqual(Object.keys(view.tree.persons).sort());
+    expect(saved.persons[hidden]).toBeUndefined();
+    for (const u of Object.values(saved.unions)) {
+      [...u.partners, ...u.children].forEach((p) => expect(saved.persons[p]).toBeDefined());
+    }
+    expect(Object.keys(saved.stories!).sort()).toEqual(['a', 'c']);
+    expect(saved.stories!.a.members).toEqual([shown]);
   });
 });
