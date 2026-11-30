@@ -5,6 +5,7 @@ import type { User } from '../sync/api';
 import type { SyncStatus } from '../sync/useServerSync';
 import { generateTree, inLawTree } from '../model/sample';
 import { parseTree } from '../model/storage';
+import { narrowedTree } from '../model/subtree';
 import { isValidTree, sanitizeTree } from '../sync/changes';
 import { emptyTree, type FamilyTree, type Id } from '../model/types';
 import { FamilyPicker } from './FamilyPicker';
@@ -41,6 +42,8 @@ interface Props {
   user?: User | null;
   onAccount?: () => void;
   onPrivacy: () => void;
+  /** The part of the tree shown, when the view is narrowed: it can be saved on its own. */
+  shown?: FamilyTree | null;
 }
 
 const STATUS_LABEL: Record<Props['syncStatus'], string> = {
@@ -81,13 +84,18 @@ export function Toolbar(props: Props) {
     user,
     onAccount,
     onPrivacy,
+    shown,
   } = props;
   const fileRef = useRef<HTMLInputElement>(null);
 
-  const exportAs = (format: string) => {
-    if (format === 'json') download(JSON.stringify(tree, null, 2), 'application/json', 'csaladfa.json');
-    else if (format === 'ged') download(exportGedcom(tree), 'text/plain', 'csaladfa.ged');
+  const exportAs = (choice: string) => {
+    const [format, part] = choice.split(':');
+    const saved = part === 'shown' && shown ? narrowedTree(shown) : tree;
+    const name = part === 'shown' ? 'csaladfa-szukitett' : 'csaladfa';
+    if (format === 'json') download(JSON.stringify(saved, null, 2), 'application/json', `${name}.json`);
+    else if (format === 'ged') download(exportGedcom(saved), 'text/plain', `${name}.ged`);
   };
+  const shownCount = shown ? Object.keys(shown.persons).length : 0;
 
   const importJson = async (file: File) => {
     try {
@@ -183,8 +191,23 @@ export function Toolbar(props: Props) {
         </button>
         <select value="" onChange={(e) => exportAs(e.target.value)} aria-label="Exportálás">
           <option value="">Exportálás…</option>
-          <option value="json">JSON</option>
-          <option value="ged">GEDCOM (.ged)</option>
+          {shown ? (
+            <>
+              <optgroup label="Teljes családfa">
+                <option value="json">JSON</option>
+                <option value="ged">GEDCOM (.ged)</option>
+              </optgroup>
+              <optgroup label={`Csak a látható rész (${shownCount} fő)`}>
+                <option value="json:shown">JSON, szűkítve</option>
+                <option value="ged:shown">GEDCOM (.ged), szűkítve</option>
+              </optgroup>
+            </>
+          ) : (
+            <>
+              <option value="json">JSON</option>
+              <option value="ged">GEDCOM (.ged)</option>
+            </>
+          )}
         </select>
         {!readOnly && (
           <>
